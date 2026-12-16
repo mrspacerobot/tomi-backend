@@ -50,3 +50,31 @@ fn an_empty_list_knows_nothing() {
     assert!(!foods.knows(&id("egg")));
     assert!(foods.listed().is_empty());
 }
+
+fn thigh() -> Value {
+    json!({ "names": { "en": "Chicken thigh", "fr": "Haut de cuisse" }, "plurals": { "en": "Chicken thighs" } })
+}
+
+#[test]
+fn a_counted_food_is_named_in_the_plural_of_the_cooks_language() {
+    let egg = json!({ "names": { "en": "Egg", "fr": "Œuf" }, "plurals": { "en": "Eggs", "fr": "Œufs" } });
+    assert_eq!(plural_name(&egg, "fr").as_deref(), Some("Œufs"));
+    assert_eq!(plural_name(&thigh(), "en").as_deref(), Some("Chicken thighs"));
+}
+
+#[test]
+fn a_language_with_no_words_for_the_food_gets_the_english_plural() {
+    assert_eq!(plural_name(&thigh(), "de").as_deref(), Some("Chicken thighs"));
+}
+
+#[test]
+fn a_language_with_only_the_singular_keeps_it_rather_than_mixing_in_english() {
+    assert_eq!(plural_name(&thigh(), "fr"), None);
+}
+
+#[test]
+fn an_uncountable_food_has_no_plural() {
+    let rice = json!({ "names": { "en": "Rice" }, "plurals": { "en": "Rices" }, "uncountable": true });
+    assert_eq!(plural_name(&rice, "en"), None);
+    assert_eq!(plural_name(&json!({ "names": { "en": "Garlic" }, "plurals": {} }), "en"), None);
+}

@@ -2,6 +2,9 @@
 
 use serde::{Deserialize, Serialize, Serializer};
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Debug, Deserialize)]
 pub struct SourceRecipe {
     pub ingredients: Vec<SourceLine>,
@@ -68,6 +71,14 @@ pub struct RecipeAmount {
     #[serde(serialize_with = "plain_number")]
     pub value: f64,
     pub unit: Unit,
+}
+
+impl RecipeAmount {
+    /// Whether the amount counts more than one whole food, so the food is named in the plural: 4 chicken thighs, but
+    /// half a lemon, and 2 cloves of garlic, where the unit carries the count.
+    pub fn counts_several(&self) -> bool {
+        self.unit == Unit::Piece && self.value > 1.0
+    }
 }
 
 /// Minutes or seconds, as a span or a single number.

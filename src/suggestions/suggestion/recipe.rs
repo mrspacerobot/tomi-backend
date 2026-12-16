@@ -1,6 +1,7 @@
 //! The adapted recipe and its changes as the app reads them, with names in the cook's language.
 
 use super::{named_option, suggestion_swaps, NamedOption, SuggestionSwap};
+use crate::graph::foods::plural_name;
 use crate::graph::Graph;
 use crate::kernel::language::Language;
 use crate::recipe::{AdaptedStep, OmittedPart, PreparedIngredient, PreparedRecipe, RecipeAmount};
@@ -18,6 +19,7 @@ pub struct AdaptedRecipe {
 #[derive(Debug, Serialize)]
 pub struct AdaptedIngredient {
     pub part: String,
+    /// The food in use, its name in the plural when the amount counts several of it.
     #[serde(flatten)]
     pub food: NamedOption,
     pub amount: RecipeAmount,
@@ -58,10 +60,21 @@ fn adapted_ingredient(line: &PreparedIngredient, graph: &Graph, language: &Langu
     let forms = line.forms.iter().map(|form| named_option(form, graph, language));
     Some(AdaptedIngredient {
         part: line.part.clone(),
-        food: named_option(&line.food, graph, language)?,
+        food: line_food(line, graph, language)?,
         amount: line.amount.clone(),
         forms: forms.collect::<Option<Vec<_>>>()?,
     })
+}
+
+/// The food under the name that fits the line's amount: 4 chicken thighs, but half a lemon and 2 cloves of garlic.
+fn line_food(line: &PreparedIngredient, graph: &Graph, language: &Language) -> Option<NamedOption> {
+    let mut food = named_option(&line.food, graph, language)?;
+    if line.amount.counts_several() {
+        if let Some(plural) = plural_name(graph.thing(&line.food)?, language.as_str()) {
+            food.name = plural;
+        }
+    }
+    Some(food)
 }
 
 fn changes(candidate: &Candidate, graph: &Graph, language: &Language) -> Option<RecipeChanges> {

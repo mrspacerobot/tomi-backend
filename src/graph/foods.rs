@@ -85,6 +85,23 @@ pub fn english_name(id: &str, food: &Value, plural: bool) -> Result<String, Step
     word(food, "names").ok_or_else(|| StepError::UnknownFood(id.to_string()))
 }
 
+/// The plural of a counted food in the cook's language, or the English plural when the graph has no words for the
+/// food in that language. None for an uncountable food, and for a language that has only the singular, so a name
+/// never mixes two languages.
+pub fn plural_name(food: &Value, language: &str) -> Option<String> {
+    if food.get("uncountable").and_then(Value::as_bool) == Some(true) {
+        return None;
+    }
+    let in_language = |field: &str| food.get(field)?.get(language)?.as_str().map(str::to_string);
+    if let Some(plural) = in_language("plurals") {
+        return Some(plural);
+    }
+    if in_language("names").is_some() {
+        return None;
+    }
+    word(food, "plurals")
+}
+
 fn word(food: &Value, field: &str) -> Option<String> {
     let found = food.get(field)?.get("en")?;
     found.as_str().map(str::to_string)
