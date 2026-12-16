@@ -1,11 +1,15 @@
 //! Matches each published dish photo to the graph and the cook's adapted recipe.
 
-use crate::graph::{sha256_hex, Graph};
+use crate::graph::Graph;
 use crate::recipe::PreparedRecipe;
 use std::collections::BTreeMap;
 
 mod db;
+mod dishes;
+#[cfg(test)]
+mod tests;
 pub use db::published;
+pub use dishes::{dishes, fingerprint, Dish, Food};
 
 use db::PublishedPhoto;
 
@@ -33,7 +37,7 @@ impl DishPhotos {
 impl PublishedPhoto {
     fn check(self, graph: &Graph, root: &str) -> Option<(String, CheckedPhoto)> {
         let source = graph.thing(&self.recipe_id)?;
-        if self.recipe_fingerprint != sha256_hex(&source.to_string()) || self.shows.is_empty() {
+        if self.recipe_fingerprint != fingerprint(source) || self.shows.is_empty() {
             return None;
         }
         if !self.shows.iter().all(|food| known_food(graph, food)) || !hashed_webp(&self.object_name) {

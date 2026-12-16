@@ -94,4 +94,5 @@ xcodebuild ... TOMI_API_BASE_URL=http://127.0.0.1:8080 \
 ## Tests
 
 `./scripts/check.sh` needs a Postgres it may create databases in. The
-container above on port 5432 is enough.
+container above on port 5432 is enough. The dish photo script's test also needs
+`psql` on the path (`brew install libpq`, then add `$(brew --prefix libpq)/bin`).
