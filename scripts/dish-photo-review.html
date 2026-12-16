@@ -89,7 +89,7 @@
     const card = document.createElement("article");
     const link = document.createElement("a");
     link.className = "photo";
-    link.href = photo.file;
+    link.href = photo.url;
     link.target = "_blank";
     link.rel = "noopener";
     link.setAttribute("aria-label", "Open full-size photo of " + photo.title);
@@ -107,11 +107,11 @@
     const group = document.createElement("fieldset");
     group.disabled = true;
     const imageStatus = document.createElement("p");
-    imageStatus.textContent = "This photo could not load. Open the page from dish-photos/local, next to its photos.";
+    imageStatus.textContent = "This photo could not load from Supabase Storage. Check the connection and reload.";
     imageStatus.hidden = true;
     image.addEventListener("load", () => { group.disabled = false; });
     image.addEventListener("error", () => { imageStatus.hidden = false; });
-    image.src = photo.file;
+    image.src = photo.url;
     const legend = document.createElement("legend");
     legend.textContent = "Decision";
     group.append(legend);

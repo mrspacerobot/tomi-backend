@@ -97,18 +97,20 @@ class Photos(unittest.TestCase):
         (self.work / "prompt.txt").write_text("A plate of soft scrambled eggs.\n")
 
     def run_photos(self, *args, ok=True):
+        port = self.server.server_address[1]
         env = {**os.environ, "DATABASE_URL": self.url, "DISH_PHOTOS_DISHES": str(self.work / "dishes.json"),
-               "DISH_PHOTOS_LOCAL": str(self.work / "local"), "SUPABASE_SECRET_KEY": "test-secret"}
+               "DISH_PHOTOS_REVIEW": str(self.work / "review.html"), "SUPABASE_URL": f"http://127.0.0.1:{port}/",
+               "SUPABASE_SECRET_KEY": "test-secret"}
         result = subprocess.run([str(ROOT / "scripts/photos"), *args], env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)
         self.assertEqual(result.returncode == 0, ok, result.stdout)
         return result.stdout
 
-    def add(self, recipe, text):
+    def add(self, recipe, text, ok=True):
         image = self.work / f"{text}.webp"
         image.write_bytes(webp(text))
         self.run_photos("add", "--recipe", recipe, "--webp", str(image), "--prompt-file",
-                        str(self.work / "prompt.txt"), "--model", "test model")
+                        str(self.work / "prompt.txt"), "--model", "test model", ok=ok)
         return name_of(webp(text))
 
     def row(self, name):
@@ -124,10 +126,9 @@ class Photos(unittest.TestCase):
         return {"recipe": recipe, "file": name, "recipeFingerprint": fingerprint, "decision": verdict}
 
     def publish(self, ok=True):
-        port = self.server.server_address[1]
-        return self.run_photos("publish", "--project-url", f"http://127.0.0.1:{port}/", ok=ok)
+        return self.run_photos("publish", ok=ok)
 
-    def test_a_photo_is_recorded_once_as_generated_with_every_food_of_its_dish(self):
+    def test_a_photo_is_uploaded_and_recorded_once_as_generated_with_every_food_of_its_dish(self):
         name = self.add(EGGS, "eggs")
         again = self.run_photos("add", "--recipe", EGGS, "--webp", str(self.work / "eggs.webp"), "--prompt-file",
                                 str(self.work / "prompt.txt"), "--model", "test model")
@@ -136,7 +137,13 @@ class Photos(unittest.TestCase):
         self.assertEqual(row["shows"], ["ingredient/egg", "preparation/brown-butter"])
         self.assertEqual(row["prompt"], "A plate of soft scrambled eggs.")
         self.assertIn("already recorded", again)
-        self.assertEqual((self.work / "local" / name).read_bytes(), webp("eggs"))
+        self.assertEqual(Storage.objects[name], webp("eggs"))
+        self.assertEqual(Storage.uploads, [name, name])
+
+    def test_a_photo_the_bucket_serves_differently_is_not_recorded(self):
+        Storage.served_wrong = True
+        self.add(EGGS, "eggs", ok=False)
+        self.assertEqual(psql(self.url, query="select count(*) from tomi.dish_photos;"), "0")
 
     def test_only_a_webp_of_a_pinned_dish_is_recorded(self):
         (self.work / "photo.png").write_bytes(b"\x89PNG not a webp")
@@ -158,9 +165,10 @@ class Photos(unittest.TestCase):
         decided = self.add(TOAST, "toast")
         self.decide("Dylan", [self.decision(decided, "reject", TOAST, TOAST_PRINT)])
         self.run_photos("review")
-        page = (self.work / "local/review.html").read_text()
+        page = (self.work / "review.html").read_text()
         data = json.loads(page.split('type="application/json">', 1)[1].split("</script>", 1)[0])
         self.assertEqual(data, [{"recipe": EGGS, "title": "Soft scrambled eggs", "file": waiting,
+                                 "url": f"http://127.0.0.1:{self.server.server_address[1]}/storage/v1/object/public/dish-photos/{waiting}",
                                  "recipeFingerprint": EGG_PRINT, "foods": ["Brown butter", "Egg"]}])
 
     def test_a_decision_is_recorded_once_with_its_reviewer(self):
@@ -178,23 +186,26 @@ class Photos(unittest.TestCase):
         self.run_photos("decide", str(file), ok=False)
         self.assertEqual(self.row(name)["status"], "generated")
 
-    def test_only_approved_current_photos_are_uploaded_checked_and_marked_published(self):
+    def test_only_approved_current_photos_are_checked_and_marked_published(self):
         approved = self.add(EGGS, "eggs")
         rejected = self.add(TOAST, "toast")
         self.decide("Dylan", [self.decision(approved, "approve"), self.decision(rejected, "reject", TOAST, TOAST_PRINT)])
         self.assertIn("1 published", self.publish())
-        self.assertEqual(Storage.uploads, [approved])
-        self.assertEqual(Storage.objects[approved], webp("eggs"))
         self.assertIsNotNone(self.row(approved)["published_at"])
         self.assertIsNone(self.row(rejected)["published_at"])
         self.assertIn("0 published", self.publish())
 
-    def test_an_object_already_in_the_bucket_is_kept_and_published(self):
+    def test_an_object_already_in_the_bucket_is_kept_and_recorded(self):
+        Storage.objects[name_of(webp("eggs"))] = webp("eggs")
         name = self.add(EGGS, "eggs")
-        Storage.objects[name] = webp("eggs")
+        self.assertEqual(self.row(name)["status"], "generated")
+
+    def test_a_photo_missing_from_the_bucket_is_not_published(self):
+        name = self.add(EGGS, "eggs")
         self.decide("Dylan", [self.decision(name, "approve")])
-        self.assertIn("1 published", self.publish())
-        self.assertIsNotNone(self.row(name)["published_at"])
+        del Storage.objects[name]
+        self.assertIn("not served as uploaded", self.publish(ok=False))
+        self.assertIsNone(self.row(name)["published_at"])
 
     def test_a_photo_the_bucket_serves_differently_is_not_published(self):
         name = self.add(EGGS, "eggs")
@@ -208,7 +219,6 @@ class Photos(unittest.TestCase):
         self.decide("Dylan", [self.decision(name, "approve")])
         (self.work / "dishes.json").write_text(json.dumps([{**DISHES[0], "recipeFingerprint": "c" * 64}]))
         self.assertIn("0 published", self.publish())
-        self.assertEqual(Storage.uploads, [])
 
 
 if __name__ == "__main__":

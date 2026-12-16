@@ -1,5 +1,4 @@
 target
-dish-photos
 .git
 .env
 gha-creds-*.json

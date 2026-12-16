@@ -166,7 +166,7 @@ every cook's token itself.
 
 Dish photos go in their own bucket, separate from the private scan bucket. **Storage → New bucket**, named
 `dish-photos`, **Public bucket** on, allowed MIME type `image/webp`, size limit 2 MB, and no policies: only the secret
-key writes, through `scripts/photos publish` (`docs/dish-photos.md`). The table `tomi.dish_photos` comes with the
+key writes, through `scripts/photos add` (`docs/dish-photos.md`). The table `tomi.dish_photos` comes with the
 migrations.
 
 ## Not done yet
