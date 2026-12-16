@@ -28,7 +28,7 @@ pub fn router() -> Router<AppState> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ScanResponse {
-    /// Send it back with the confirmed ingredients when asking for a special.
+    /// Send it back with the confirmed ingredients when asking for suggestions.
     scan_id: Uuid,
     /// Whether the photo was kept: it is whenever photo storage is set up.
     kept: bool,

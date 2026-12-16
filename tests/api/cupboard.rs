@@ -10,7 +10,7 @@ async fn omelette_missing(pool: PgPool, answers: Value, tonight: Value) -> Vec<S
     let app = open_server(pool);
     let cook = comfortable_cook(&app, answers).await;
     let reply = suggest(&app, &cook, tonight).await;
-    let offer = reply.body["alternatives"].as_array().unwrap().iter().chain([&reply.body["special"]]);
+    let offer = reply.body["alternatives"].as_array().unwrap().iter().chain([&reply.body["recommended"]]);
     let omelette = offer.into_iter().find(|offer| offer["recipeId"] == OMELETTE).unwrap();
     omelette["safePlan"]["missing"]
         .as_array()

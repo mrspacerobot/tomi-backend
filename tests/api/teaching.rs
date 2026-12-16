@@ -15,8 +15,8 @@ async fn offer(pool: PgPool, graph: tomi_api::graph::Graph) -> Value {
     let app = server_with(pool, Setup { graph: Some(graph), ..Setup::default() });
     let foods = json!({"ingredients": ["egg", "butter", "cream", "salt"]});
     let reply = suggest(&app, &new_cook(), foods).await;
-    assert_eq!(reply.body["special"]["recipeId"], RECIPE);
-    reply.body["special"].clone()
+    assert_eq!(reply.body["recommended"]["recipeId"], RECIPE);
+    reply.body["recommended"].clone()
 }
 
 #[sqlx::test(migrations = "./migrations")]

@@ -7,7 +7,7 @@ const PAN_SAUCE: &str = "recipe/seared-chicken-thighs-with-lemon-butter-pan-sauc
 const EGGS: &str = "recipe/soft-scrambled-eggs";
 
 fn offer_of<'a>(body: &'a Value, recipe: &str) -> &'a Value {
-    let found = std::iter::once(&body["special"])
+    let found = std::iter::once(&body["recommended"])
         .chain(body["alternatives"].as_array().unwrap())
         .find(|offer| offer["recipeId"] == recipe);
     found.unwrap()

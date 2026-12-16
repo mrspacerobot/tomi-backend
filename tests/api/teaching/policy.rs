@@ -56,7 +56,7 @@ async fn an_adapted_recipe_requires_reviewed_teaching_compatibility(pool: PgPool
     let app = server(pool);
     let foods = json!({"ingredients": ["egg", "butter", "creme-fraiche", "salt"]});
     let reply = suggest(&app, &new_cook(), foods).await;
-    let offer = &reply.body["special"];
+    let offer = &reply.body["recommended"];
     assert_eq!(offer["recipeId"], RECIPE);
     assert!(!offer["changes"]["swaps"].as_array().unwrap().is_empty());
     assert_eq!(offer["teaching"], Value::Null);
