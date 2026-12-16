@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 mod checksum;
 pub mod facts;
+pub mod familiar;
 pub mod files;
 pub mod foods;
 mod manifest;
@@ -21,9 +22,11 @@ pub mod steps;
 pub(crate) mod test_helpers;
 #[cfg(test)]
 mod tests;
+pub mod tier;
 
 pub use checksum::sha256_hex;
 pub use facts::Facts;
+pub use familiar::Familiar;
 pub use foods::Foods;
 pub use pin::{GraphPin, PinError};
 pub use program::Program;
@@ -100,6 +103,8 @@ pub struct Graph {
     pub facts: Facts,
     /// Which techniques each skill level teaches.
     pub program: Program,
+    /// Which dishes the graph marks familiar, at a tier its channel permits.
+    pub familiar: Familiar,
     things: HashMap<String, Value>,
 }
 
@@ -126,6 +131,7 @@ impl Graph {
             foods: Foods::from_things(&body.things),
             facts: Facts::from_things(&body.things),
             program: Program::from_things(&body.things),
+            familiar: Familiar::from_things(&body.things, channel),
             things: body.things,
         }
     }

@@ -94,6 +94,11 @@ supplies introduction/preparation content; guided sessions and completion remain
 The cook's cupboard staples are added (the assumed ones until they have answered the cupboard
 question), less any in `staplesLeftOut` for tonight. A staple left out never removes something
 the cook confirmed. Dinner suggestions only use graph recipes that make dishes, not preparations.
+Only familiar dishes are offered: once the pinned graph marks any dish thing
+`"familiar": {"value": true, "tier": "<tier>"}`, a dish without that mark is not offered. It waits for a cuisine section
+a cook unlocks later, which is not built yet. A graph that marks no dish at all (such as 2026.12.16-01f32db) offers
+every dish, so the rule switches on with the graph pin that brings the mark. On a production graph a mark counts only
+from `reviewed` up; a draft graph counts every tier. A mark with an unknown tier never counts.
 Confirmed ingredients are ranked ahead of assumed cupboard staples. The backend filters recipes by
 open skill levels and "never" cuisines, then the cooking graph selects a safe plan for the cook's
 restrictions and ingredients. The server deterministically ranks dishes by confirmed ingredient
@@ -190,6 +195,8 @@ into memory. A pin that cannot be loaded stops the start. With no pin the API st
 (scans and suggestions answer `503 graph_unavailable`), unless `GRAPH_REQUIRED=true`, which a deployment sets so that
 such a build does not start at all.
 A `draft` graph is refused unless `GRAPH_ALLOW_DRAFT=true`; the graph repository can build nothing else yet.
+A dish thing may carry `familiar: {value, tier}` (absent means not familiar); the server reads it once at load to
+decide the first menu (see "Tonight's suggestions").
 The artifact layout this build reads is schema 3 (steps in the placeholder format, plural names, `serving.step_text`). An older
 layout is refused at start: its steps would still name a food after it was swapped out. The `bump-graph` workflow checks daily (and on demand) for a newer graph release. When there is one it pins it in
 `graph.lock`, runs the conformance tests against that graph, and only then opens a pull request, which a person

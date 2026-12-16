@@ -6,11 +6,12 @@ use serde_json::{json, Value};
 use sqlx::PgPool;
 use std::sync::Arc;
 
+mod familiar;
 mod levels;
 mod photos;
 
 pub const OMELETTE: &str = "recipe/spinach-and-cheese-omelette";
-const PAN_SAUCE: &str = "recipe/seared-chicken-thighs-with-lemon-butter-pan-sauce";
+pub const PAN_SAUCE: &str = "recipe/seared-chicken-thighs-with-lemon-butter-pan-sauce";
 
 /// A server where a comfortable cook can reach every skill level.
 pub fn open_server(pool: PgPool) -> Router {
