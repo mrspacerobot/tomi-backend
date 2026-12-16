@@ -109,6 +109,10 @@ Each offer also carries the recipe already adapted for the cook, built in code a
 - `recipe.yields`: `{value, unit}`.
 - `recipe.ingredients`: `{part, id, name, amount: {value, unit}, forms: [{id, name}]}`, the foods in use (a
   stand-in where one was swapped in), the amount scaled by the swap's ratio where it has one, no left-out part.
+  `name` fits the amount: the plural when the line counts more than one whole piece ("Chicken thighs" for 4), the
+  singular for one or part of one ("Lemon" for 0.5) and wherever a unit carries the count ("Garlic" for 2 `clove`).
+  The plural is in the cook's language, or in English when the graph has no words for the food in that language; a
+  language with only the singular keeps the singular.
 - `recipe.steps`: `{number, text, time, temperature, safetyPoints}`. `text` has the foods in use written in, singular
   or plural, in English (step text is English only for now); the clauses of left-out parts and the steps that were
   only about them are gone and the rest are numbered again from 1. Time, temperature and safety points are the
