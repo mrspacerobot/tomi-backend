@@ -13,15 +13,13 @@ profile, then the AI functions (fridge scan and tonight's suggestions).
 | `GET /v1/bootstrap` | no | API versions, minimum app version, and the graph version and channel (`graphArtifactVersion`, `graphChannel`). Library and safety versions are `null`: none is published yet. Both graph fields are `null` while `graph.lock` pins no graph |
 | `GET /v1/profile` | yes | The cook's profile and its version. A new cook gets the defaults at version 0 |
 | `PATCH /v1/profile` | yes | Changes fields of the profile. See below |
-| `GET /v1/options` | no | Every list the app offers (diets, things to avoid, cuisines, equipment, experience, units, ingredients, the skill menu) with names in the cook's language |
+| `GET /v1/options` | no | Every list the app offers (diets, things to avoid, cuisines, equipment, experience, units, ingredients, the skill menu) with names in the cook's language, and the weekly goal range and default (`game.weeklyGoal`, from `progress::game`) |
 | `POST /v1/ingredients/resolve` | yes | Typed text to ingredients: `exact`, `ambiguous` (the cook chooses) or `none` |
 | `POST /v1/scans` | yes | A fridge photo (`image/jpeg` or `image/png`, up to 10 MB) in, what the model saw out |
 | `POST /v1/lessons/suggest` | yes | Confirmed ingredients in, a safe graph recipe and up to two alternatives out |
 | `POST /v1/cook-entries` | yes | One unsent cook and the cook's calendar in, one `accepted`, `duplicate`, `conflict` or `rejected` result out. The entry id is the idempotency key. Example: [`docs/examples/cook-entries.json`](docs/examples/cook-entries.json). The answer carries the progress snapshot also available through `GET /v1/progress` |
 | `GET /v1/progress?timeZone=<IANA>&firstWeekday=<1-7>` | yes | The progress snapshot (XP, rank, weekly streak, skills and levels, focus), computed from the stored cook log on every request in the request's calendar. Example: [`docs/examples/progress.json`](docs/examples/progress.json) |
 | `POST /v1/quiz-answers` | yes | One quiz pick in, right or wrong out; the first pick of each question is kept as the score, and progress derives each cook's quiz bonus from those first answers. Correct answers never leave the server ([`docs/progress.md`](docs/progress.md#post-v1quiz-answers)) |
-
-Planned, not built yet (contract in [`docs/progress.md`](docs/progress.md)): `GET /v1/options` will also carry the weekly goal range and default (`game.weeklyGoal`).
 
 Sign-in is Supabase Auth. The app sends the Supabase access token as
 `Authorization: Bearer <token>`. The API checks the signature, issuer,
@@ -34,7 +32,7 @@ The fields and their JSON names are those of Tomi's `SavedProfile`:
 `diet`, `avoid`, `cuisinesLoved`, `cuisinesToTry`, `cuisinesNever`,
 `cupboardStaples`, `cupboardAnswered`, `equipment`, `experience` (`never`, `basics`,
 `comfortable`), `servings`, `units` (`metric`, `cups`), `weeklyGoal` (1 to
-7), `focusSkill` and `onboardingDone`. Ids are Tomi's own, such as `nuts`,
+7, the game range `GET /v1/options` sends), `focusSkill` and `onboardingDone`. Ids are Tomi's own, such as `nuts`,
 `vegetarian` or `olive-oil`.
 
 `cupboardAnswered` is false until the cook has answered the cupboard question: until then the

@@ -8,8 +8,9 @@ told right or wrong. Correct answers never leave the server.
 
 **Status: in progress.** `POST /v1/cook-entries` stores the cook log (#38) and answers with the progress
 snapshot, which `GET /v1/progress` also serves (#40). `POST /v1/quiz-answers` keeps each first answer (#43), and
-progress derives each cook's quiz result from them (#44). The other routes are planned. This document is the contract the following pull requests implement, and each of them
-keeps it current:
+progress derives each cook's quiz result from them (#44). `GET /v1/options` carries `game.weeklyGoal` and the
+released catalog is pinned (#39). The other routes are planned. This document is the contract the following pull
+requests implement, and each of them keeps it current:
 
 | Issue | Delivers |
 |---|---|
@@ -36,6 +37,8 @@ released.
   cooks to complete a level (2), the tolerance for a cook in the future (10 minutes), and `RULES_VERSION`, which
   changes whenever a game number or rule does.
 - **The skill catalog is `library/catalog.json`** here, the canonical reviewed copy (`library/SOURCE.md`).
+  `library/catalog.released.json` lists every released skill id with its level numbers; a test fails when the
+  catalog differs from it, and when a released skill or level is gone or renumbered.
 - **Arrival order never matters.** The same entry id twice counts once. The first accepted copy of an entry id wins;
   a later copy with a different body is answered `conflict`, changes nothing, and is logged with the id and the code
   only. Quiz answers recorded before or after their entry give the same result.
@@ -291,4 +294,5 @@ and answers with no entry earn nothing.
 "game": { "weeklyGoal": { "minimum": 1, "maximum": 7, "default": 3 } }
 ```
 
-Read from `progress::game`, never typed twice. `PATCH /v1/profile` checks `weeklyGoal` against the same values.
+Read from `progress::game`, never typed twice. `PATCH /v1/profile` checks `weeklyGoal` against the same values and
+refuses one outside them with `422 invalid_request`. A new cook's goal is the default. Built (#39).
