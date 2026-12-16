@@ -145,7 +145,13 @@ jobs:
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker tag tomi-api "$IMAGE:$GITHUB_SHA"
           docker push "$IMAGE:$GITHUB_SHA"
-          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          # The image can carry digests under other names too (a registry mirror's), so pick ours, exactly one.
+          digest=$(docker inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$GITHUB_SHA" \
+            | grep -xE "$IMAGE@sha256:[0-9a-f]{64}" || true)
+          if [ "$(printf '%s' "$digest" | grep -c .)" != 1 ]; then
+            echo "expected one digest under $IMAGE, got: ${digest:-none}" >&2
+            exit 1
+          fi
           echo "DEPLOY_IMAGE=$digest" >> "$GITHUB_ENV"
       - name: Deploy, check the graph, then send traffic
         if: steps.current.outputs.deploy == 'true'
