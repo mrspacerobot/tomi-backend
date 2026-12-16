@@ -21,7 +21,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.97.0
         with:
           components: rustfmt, clippy
@@ -38,7 +38,7 @@ jobs:
       version: ${{ steps.graph.outputs.version }}
       channel: ${{ steps.graph.outputs.channel }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The token can see the graph repository
         env:
           GH_TOKEN: ${{ secrets.GRAPH_READ_TOKEN }}
@@ -75,7 +75,7 @@ jobs:
       - name: Save the tested image for deployment
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: docker save tomi-api -o "$RUNNER_TEMP/tomi-api.tar"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: tomi-api-image
@@ -102,7 +102,7 @@ jobs:
       GRAPH_CHANNEL: ${{ needs.graph.outputs.channel }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Skip superseded commits
         id: current
         env:
@@ -123,7 +123,7 @@ jobs:
           : "${PROVIDER:?Set repository variable GCP_WORKLOAD_IDENTITY_PROVIDER}"
           : "${DEPLOY_ACCOUNT:?Set repository variable GCP_DEPLOY_SERVICE_ACCOUNT}"
           : "${SUPABASE_URL:?Set repository variable SUPABASE_URL}"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.current.outputs.deploy == 'true'
         with:
           name: tomi-api-image
