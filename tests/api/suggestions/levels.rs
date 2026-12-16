@@ -63,8 +63,8 @@ async fn a_stopped_early_cook_opens_nothing(pool: PgPool) {
 async fn a_cook_with_no_entries_gets_the_suggestions_of_a_new_cook(pool: PgPool) {
     let app = server(pool);
     let reply = suggest(&app, &new_cook(), json!({"ingredients": ["egg", "spinach"]})).await;
-    assert_eq!(reply.body["special"]["recipeId"], "recipe/soft-scrambled-eggs");
-    assert_eq!(reply.body["special"]["level"]["number"], 1);
+    assert_eq!(reply.body["recommended"]["recipeId"], "recipe/soft-scrambled-eggs");
+    assert_eq!(reply.body["recommended"]["level"]["number"], 1);
     assert_eq!(reply.body["alternatives"], json!([]));
 }
 

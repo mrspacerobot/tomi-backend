@@ -31,7 +31,7 @@ pub struct GraphConfig {
     pub required: bool,
 }
 
-/// Without a key, the scan is unavailable and specials rank without AI.
+/// Without a key, the scan is unavailable and suggestions rank without AI.
 #[derive(Debug, Clone)]
 pub struct AiConfig {
     pub gemini_api_key: Option<String>,

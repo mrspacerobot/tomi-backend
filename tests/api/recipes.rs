@@ -10,7 +10,7 @@ async fn a_graph_recipe_is_offered_without_a_copied_lesson(pool: PgPool) {
     let app = open_server(pool);
     let cook = comfortable_cook(&app, json!({})).await;
     let reply = suggest(&app, &cook, json!({"ingredients": ["egg"]})).await;
-    let offer = &reply.body["special"];
+    let offer = &reply.body["recommended"];
     assert_eq!(offer["recipeId"], "recipe/spinach-and-cheese-omelette");
     assert!(!offer.as_object().unwrap().contains_key("lessonId"));
     assert!(!offer.as_object().unwrap().contains_key("minutes"));

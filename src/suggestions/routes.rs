@@ -16,11 +16,12 @@ use crate::AppState;
 use axum::extract::rejection::JsonRejection;
 use axum::routing::post;
 use axum::{Json, Router};
-use serde::{Deserialize, Serialize};
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
-/// A special and two alternatives, as on Tomi's home screen.
+/// The recommended dish and two alternatives, as on Tomi's home screen.
 const MAX_SUGGESTIONS: usize = 3;
 const MAX_INGREDIENTS: usize = 200;
 
@@ -40,15 +41,28 @@ struct SuggestionsRequest {
     staples_left_out: BTreeSet<SavedId>,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 struct SuggestionsResponse {
     graph_version: String,
     graph_channel: &'static str,
     /// Kept for API compatibility. This value is always `overlap`.
     ranked_by: &'static str,
-    special: Option<Suggestion>,
+    recommended: Option<Suggestion>,
     alternatives: Vec<Suggestion>,
+}
+
+/// The recommended offer goes out twice: as `recommended`, and as `special`, its old name, for apps that do not read
+/// `recommended` yet.
+impl Serialize for SuggestionsResponse {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut answer = serializer.serialize_struct("SuggestionsResponse", 6)?;
+        answer.serialize_field("graphVersion", &self.graph_version)?;
+        answer.serialize_field("graphChannel", self.graph_channel)?;
+        answer.serialize_field("rankedBy", self.ranked_by)?;
+        answer.serialize_field("recommended", &self.recommended)?;
+        answer.serialize_field("special", &self.recommended)?;
+        answer.serialize_field("alternatives", &self.alternatives)?;
+        answer.end()
+    }
 }
 
 async fn suggest(
@@ -146,7 +160,7 @@ fn response(graph: &Graph, order: Vec<Candidate>, answer: Answer) -> Suggestions
         graph_version: graph.version.clone(),
         graph_channel: graph.channel.as_str(),
         ranked_by: "overlap",
-        special: suggestions.next(),
+        recommended: suggestions.next(),
         alternatives: suggestions.collect(),
     }
 }

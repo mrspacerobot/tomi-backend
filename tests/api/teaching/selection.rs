@@ -53,6 +53,6 @@ async fn an_unreadable_localized_technique_name_refuses_teaching(pool: PgPool) {
         body: Some(("application/json", body)),
     };
     let reply = call_in(&app, request, "fr").await;
-    assert!(reply.body["special"]["recipe"].is_object());
-    assert_eq!(reply.body["special"]["teaching"], Value::Null);
+    assert!(reply.body["recommended"]["recipe"].is_object());
+    assert_eq!(reply.body["recommended"]["teaching"], Value::Null);
 }
