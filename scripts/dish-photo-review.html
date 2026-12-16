@@ -35,7 +35,9 @@
   #counts { color: var(--muted); margin: 0 0 .35rem; }
   #cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.25rem; }
   article { min-width: 0; background: #fffdf9; border: 1px solid var(--line); border-radius: 1rem; overflow: hidden; }
-  .photo { display: block; background: var(--plum); }
+  .photo { display: block; background: var(--plum); aspect-ratio: 1; }
+  .photo.failed img { visibility: hidden; }
+  .image-status { margin: 0 0 1rem; color: #8a1c2b; }
   .photo:focus-visible { outline-offset: -4px; outline-color: #fff5e6; }
   img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
   .details { padding: 1rem; overflow-wrap: anywhere; }
@@ -106,11 +108,13 @@
     foods.textContent = photo.foods.join(", ");
     const group = document.createElement("fieldset");
     group.disabled = true;
+    let loaded = false;
     const imageStatus = document.createElement("p");
+    imageStatus.className = "image-status";
     imageStatus.textContent = "This photo could not load from Supabase Storage. Check the connection and reload.";
     imageStatus.hidden = true;
-    image.addEventListener("load", () => { group.disabled = false; });
-    image.addEventListener("error", () => { imageStatus.hidden = false; });
+    image.addEventListener("load", () => { loaded = true; group.disabled = false; update(); });
+    image.addEventListener("error", () => { loaded = false; group.disabled = true; imageStatus.hidden = false; link.classList.add("failed"); update(); });
     image.src = photo.url;
     const legend = document.createElement("legend");
     legend.textContent = "Decision";
@@ -137,10 +141,16 @@
       decision = value;
       group.querySelector(`input[value="${value}"]`).checked = true;
     };
-    return { photo, card, key, set, get decision() { return decision; } };
+    return { photo, card, key, set, get decision() { return decision; }, get loaded() { return loaded; } };
   }
 
-  const entries = data.map(buildCard);
+  const entries = [];
+  data.forEach((photo, index) => entries.push(buildCard(photo, index)));
+
+  // Only a photo the reviewer could see can be approved: an approval of one that has not loaded is never sent.
+  function sendable(entry) {
+    return entry.decision === "reject" || (entry.decision === "approve" && entry.loaded);
+  }
 
   function update() {
     const approved = entries.filter(entry => entry.decision === "approve").length;
@@ -150,7 +160,7 @@
       entry.card.hidden = Boolean(filter.value && entry.decision !== filter.value);
     }
     empty.hidden = entries.some(entry => !entry.card.hidden);
-    download.disabled = !(reviewer.value.trim() && approved + rejected);
+    download.disabled = !(reviewer.value.trim() && entries.some(sendable));
     try {
       const decisions = Object.fromEntries(entries.map(entry => [entry.key, entry.decision]));
       localStorage.setItem(storageKey, JSON.stringify({ reviewer: reviewer.value, decisions }));
@@ -158,8 +168,11 @@
   }
 
   document.querySelector("#approve-rest").addEventListener("click", () => {
-    const rest = entries.filter(entry => entry.decision === "pending");
-    if (rest.length && confirm(`Approve the ${rest.length} photos still to review?`)) {
+    const rest = entries.filter(entry => entry.decision === "pending" && entry.loaded);
+    const waiting = entries.filter(entry => entry.decision === "pending" && !entry.loaded).length;
+    const photos = count => count === 1 ? "1 photo" : `${count} photos`;
+    const note = waiting ? ` Left to review because they did not load: ${waiting}.` : "";
+    if (rest.length && confirm(`Approve ${photos(rest.length)} still to review?${note}`)) {
       rest.forEach(entry => entry.set("approve"));
       update();
     }
@@ -167,7 +180,7 @@
   reviewer.addEventListener("input", update);
   filter.addEventListener("change", update);
   download.addEventListener("click", () => {
-    const decisions = entries.filter(entry => entry.decision !== "pending").map(({ photo, decision }) => {
+    const decisions = entries.filter(sendable).map(({ photo, decision }) => {
       const { recipe, file, recipeFingerprint } = photo;
       return { recipe, file, recipeFingerprint, decision };
     });

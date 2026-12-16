@@ -47,6 +47,18 @@ async fn stale_and_unapproved_photos_are_absent(pool: PgPool) {
     }
 }
 
+/// Photos are optional: a photo table that cannot be read leaves every suggestion, without a photo.
+#[sqlx::test(migrations = "./migrations")]
+async fn suggestions_stay_available_when_the_photo_records_cannot_be_read(pool: PgPool) {
+    let app = photo_server(pool.clone(), PhotoState { status: "approved", stale: false, published: true }).await;
+    sqlx::query("ALTER TABLE tomi.dish_photos RENAME TO dish_photos_unreadable").execute(&pool).await.unwrap();
+    let cook = comfortable_cook(&app, json!({})).await;
+    let reply = suggest(&app, &cook, full_pantry()).await;
+    assert_eq!(reply.status, axum::http::StatusCode::OK);
+    assert_eq!(reply.body["special"]["recipeId"], RECIPE);
+    assert!(reply.body["special"].get("photoUrl").is_none());
+}
+
 fn full_pantry() -> serde_json::Value {
     json!({"ingredients": ["chicken-thigh", "garlic", "lemon", "white-wine", "butter", "spinach"]})
 }
