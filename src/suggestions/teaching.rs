@@ -11,13 +11,12 @@ mod selection;
 mod source;
 #[cfg(test)]
 mod tests;
-mod tier;
 
+use crate::graph::tier::ContentTier;
 pub use key::{answer_key, AnswerKey};
 pub use quiz::KeyedQuestion;
 use quiz::Question;
 use source::{Introduction, Technique, TechniqueSource};
-use tier::ContentTier;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

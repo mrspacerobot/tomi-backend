@@ -1,7 +1,7 @@
 //! Complete graph quizzes with valid stable identities, answers, and content policy.
 
 use super::source::nonblank;
-use super::tier::ContentTier;
+use crate::graph::tier::ContentTier;
 use crate::graph::Channel;
 use crate::kernel::ids::SavedId;
 use serde::{Deserialize, Serialize};
