@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Records, reviews and publishes the pinned graph's dish photos (see docs/dish-photos.md).
+
+    plan                     which dishes have no photo, wait for review or wait to be published
+    add                      upload one generated WebP of a dish to the `dish-photos` bucket and record it
+    review                   write a review page for the photos waiting for review
+    decide <decisions.json>  record the decisions downloaded from the review page
+    publish                  mark approved photos of current recipes published, once the bucket serves them intact
+
+Photos live only in Supabase Storage, never in this checkout. The database is `DATABASE_URL`, the project
+`SUPABASE_URL`, and `add` also needs `SUPABASE_SECRET_KEY`. None of them is ever written to a file.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parent.parent
+BUCKET = "dish-photos"
+
+
+def dishes():
+    """The pinned graph's dishes, worked out by the server's own code."""
+    if "DISH_PHOTOS_DISHES" in os.environ:
+        return json.loads(Path(os.environ["DISH_PHOTOS_DISHES"]).read_text(encoding="utf-8"))
+    result = subprocess.run(["cargo", "run", "--quiet", "--example", "dish-photos"], cwd=ROOT, check=True,
+                            stdout=subprocess.PIPE, text=True)
+    return json.loads(result.stdout)
+
+
+def setting(name):
+    value = os.environ.get(name)
+    if not value:
+        raise SystemExit(f"photos: set {name}")
+    return value
+
+
+def project():
+    return setting("SUPABASE_URL").rstrip("/")
+
+
+def public_url(name):
+    return f"{project()}/storage/v1/object/public/{BUCKET}/{name}"
+
+
+def sql(query, **variables):
+    """Runs one statement. Values travel as psql variables, quoted by psql as literals (`:'name'`)."""
+    command = ["psql", setting("DATABASE_URL"), "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"]
+    for name, value in variables.items():
+        command += ["-v", f"{name}={value}"]
+    result = subprocess.run(command, input=query, check=True, stdout=subprocess.PIPE, text=True)
+    return result.stdout.strip()
+
+
+def rows(query, **variables):
+    return json.loads(sql(f"select coalesce(json_agg(r), '[]') from ({query}) r;", **variables))
+
+
+def records():
+    return rows("select recipe_id, recipe_fingerprint, object_name, status, published_at is not null as published"
+                " from tomi.dish_photos")
+
+
+def current(dish_list):
+    return {(dish["recipe"], dish["recipeFingerprint"]): dish for dish in dish_list}
+
+
+def webp_name(data):
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise SystemExit("photos: not a WebP image")
+    return hashlib.sha256(data).hexdigest() + ".webp"
+
+
+def plan(_args):
+    work = current(dishes())
+    states = {}
+    for record in records():
+        key = (record["recipe_id"], record["recipe_fingerprint"])
+        if key in work and record["status"] != "rejected":
+            state = "published" if record["published"] else record["status"]
+            states[key] = max(states.get(key, state), state, key=["generated", "approved", "published"].index)
+    groups = {"missing": [], "generated": [], "approved": [], "published": []}
+    for key in sorted(work):
+        groups[states.get(key, "missing")].append(key[0])
+    names = {"missing": "no photo", "generated": "waiting for review", "approved": "approved, not published",
+             "published": "published"}
+    for group, recipes in groups.items():
+        print(f"{names[group]}: {len(recipes)}")
+        for recipe in recipes if group != "published" else []:
+            print(f"  {recipe}")
+
+
+def add(args):
+    dish = next((dish for dish in dishes() if dish["recipe"] == args.recipe), None)
+    if dish is None:
+        raise SystemExit(f"photos: {args.recipe} is not a dish in the pinned graph")
+    data = args.webp.read_bytes()
+    name = webp_name(data)
+    upload(setting("SUPABASE_SECRET_KEY"), name, data)
+    if not publicly_served(name):
+        raise SystemExit(f"photos: {name} is not served as uploaded")
+    shows = "{" + ",".join(food["id"] for food in dish["shows"]) + "}"
+    added = sql("insert into tomi.dish_photos (recipe_id, recipe_fingerprint, object_name, shows, model, prompt)"
+                " values (:'recipe', :'fingerprint', :'name', :'shows'::text[], :'model', :'prompt')"
+                " on conflict do nothing returning 1;", recipe=dish["recipe"], fingerprint=dish["recipeFingerprint"],
+                name=name, shows=shows, model=args.model, prompt=args.prompt_file.read_text(encoding="utf-8").strip())
+    print(f"{dish['recipe']}  {name}  {'recorded' if added else 'already recorded'}")
+
+
+def review(_args):
+    work = current(dishes())
+    photos = []
+    for record in records():
+        dish = work.get((record["recipe_id"], record["recipe_fingerprint"]))
+        if dish and record["status"] == "generated":
+            photos.append({"recipe": dish["recipe"], "title": dish["title"], "file": record["object_name"],
+                           "url": public_url(record["object_name"]),
+                           "recipeFingerprint": dish["recipeFingerprint"],
+                           "foods": sorted(food["name"] for food in dish["shows"])})
+    photos.sort(key=lambda photo: photo["title"])
+    template = (ROOT / "scripts/dish-photo-review.html").read_text(encoding="utf-8")
+    page = Path(os.environ.get("DISH_PHOTOS_REVIEW", Path(tempfile.gettempdir()) / "dish-photo-review.html"))
+    page.write_text(template.replace("__PHOTO_REVIEW_DATA__", json.dumps(photos).replace("<", "\\u003c")),
+                    encoding="utf-8")
+    print(f"{len(photos)} photos to review: {page}")
+
+
+def decide(args):
+    sent = json.loads(args.decisions.read_text(encoding="utf-8"))
+    reviewer = str(sent.get("reviewer", "")).strip()
+    if not reviewer:
+        raise SystemExit("photos: the decisions name no reviewer")
+    status = {"approve": "approved", "reject": "rejected"}
+    decided = [{"recipe": item["recipe"], "fingerprint": item["recipeFingerprint"], "name": item["file"],
+                "status": status[item["decision"]]} for item in sent["decisions"]]
+    changed = sql("with decided as (select * from json_to_recordset(:'decided')"
+                  " as d(recipe text, fingerprint text, name text, status text)),"
+                  " changed as (update tomi.dish_photos p set status = d.status, reviewed_by = :'reviewer',"
+                  " reviewed_at = now() from decided d where p.recipe_id = d.recipe"
+                  " and p.recipe_fingerprint = d.fingerprint and p.object_name = d.name and p.status = 'generated'"
+                  " returning 1) select count(*) from changed;", decided=json.dumps(decided), reviewer=reviewer)
+    print(f"{changed} of {len(decided)} decisions recorded; a photo already decided keeps its first decision")
+
+
+def call(request):
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+def upload(key, name, data):
+    """Creates the object, never replacing one: a name is the hash of its bytes, so one that exists is this photo."""
+    request = urllib.request.Request(f"{project()}/storage/v1/object/{BUCKET}/{name}", data=data, method="POST",
+                                     headers={"apikey": key, "Authorization": f"Bearer {key}",
+                                              "Content-Type": "image/webp", "x-upsert": "false",
+                                              "Cache-Control": "max-age=31536000, immutable"})
+    status, body = call(request)
+    if status not in (200, 409) and not (status == 400 and b"Duplicate" in body):
+        raise SystemExit(f"photos: uploading {name} failed with {status}")
+
+
+def publicly_served(name):
+    status, body = call(urllib.request.Request(public_url(name)))
+    return status == 200 and hashlib.sha256(body).hexdigest() + ".webp" == name
+
+
+def publish(_args):
+    work = current(dishes())
+    taken = {(r["recipe_id"], r["recipe_fingerprint"]) for r in records() if r["published"]}
+    ready = [r for r in records() if r["status"] == "approved" and not r["published"]]
+    published = 0
+    for record in ready:
+        key_of = (record["recipe_id"], record["recipe_fingerprint"])
+        if key_of not in work or key_of in taken:
+            continue
+        if not publicly_served(record["object_name"]):
+            raise SystemExit(f"photos: {record['object_name']} is not served as uploaded")
+        sql("update tomi.dish_photos set published_at = now() where object_name = :'name' and recipe_id = :'recipe'"
+            " and recipe_fingerprint = :'fingerprint' and published_at is null;", name=record["object_name"],
+            recipe=record["recipe_id"], fingerprint=record["recipe_fingerprint"])
+        taken.add(key_of)
+        published += 1
+        print(f"{record['recipe_id']}  published", flush=True)
+    print(f"{published} published")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("plan").set_defaults(run=plan)
+    adding = commands.add_parser("add")
+    adding.add_argument("--recipe", required=True)
+    adding.add_argument("--webp", type=Path, required=True)
+    adding.add_argument("--prompt-file", type=Path, required=True)
+    adding.add_argument("--model", required=True)
+    adding.set_defaults(run=add)
+    commands.add_parser("review").set_defaults(run=review)
+    deciding = commands.add_parser("decide")
+    deciding.add_argument("decisions", type=Path)
+    deciding.set_defaults(run=decide)
+    commands.add_parser("publish").set_defaults(run=publish)
+    args = parser.parse_args()
+    args.run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -162,6 +162,13 @@ has no production release until its safety gates pass, and then it must be remov
 Public Cloud Run access lets the app reach the API. The API checks
 every cook's token itself.
 
+## 11. The dish photo bucket
+
+Dish photos go in their own bucket, separate from the private scan bucket. **Storage → New bucket**, named
+`dish-photos`, **Public bucket** on, allowed MIME type `image/webp`, size limit 2 MB, and no policies: only the secret
+key writes, through `scripts/photos add` (`docs/dish-photos.md`). The table `tomi.dish_photos` comes with the
+migrations.
+
 ## Not done yet
 
 - Account deletion. App Store rules require deleting an account from inside
