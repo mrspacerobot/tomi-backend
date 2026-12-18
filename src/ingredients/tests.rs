@@ -12,7 +12,7 @@ fn foods() -> Foods {
         .iter()
         .map(|slug| (format!("ingredient/{slug}"), json!({ "names": { "en": slug.replace('-', " ") } })))
         .collect();
-    Foods::from_things(&things)
+    Foods::from_things(&things, crate::graph::Channel::Draft)
 }
 
 fn resolved(label: &str) -> Resolved {

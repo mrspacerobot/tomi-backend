@@ -74,7 +74,7 @@ pub fn candidates(library: &Library, graph: &Graph, tonight: &Tonight) -> Vec<Ca
     let Ok(avoided) = library.restrictions.facts_to_avoid(&restrictions(tonight.profile)) else {
         return Vec::new();
     };
-    let facts = CookFacts { avoided, at_hand: graph_ids(&tonight.available) };
+    let facts = CookFacts { avoided, at_hand: graph.foods.graph_ids(&tonight.available) };
     let kitchen = plan::Kitchen { graph, facts: &facts, tonight, equipment: &library.equipment };
     let recipes = graph.serving.recipes.iter();
     recipes.filter_map(|(recipe_id, recipe)| candidate((recipe_id, recipe), &kitchen)).collect()
@@ -129,11 +129,6 @@ fn has_tracked_equipment(equipment: &EquipmentList, source: &Value, profile: &Pr
         .filter_map(|id| SavedId::parse(id).ok())
         .filter(|id| equipment.knows(id))
         .all(|id| available.contains(&id))
-}
-
-/// What the cook has, named as the graph names it.
-fn graph_ids(available: &BTreeSet<SavedId>) -> BTreeSet<String> {
-    available.iter().map(|id| format!("{}{id}", plan::INGREDIENT_PREFIX)).collect()
 }
 
 fn fits_cuisine(graph: &Graph, source: &Value, profile: &Profile) -> bool {

@@ -21,7 +21,7 @@ fn file() -> String {
 fn foods(slugs: &[&str]) -> Foods {
     let things: HashMap<String, Value> =
         slugs.iter().map(|slug| (format!("ingredient/{slug}"), json!({ "names": { "en": *slug } }))).collect();
-    Foods::from_things(&things)
+    Foods::from_things(&things, crate::graph::Channel::Draft)
 }
 
 #[test]

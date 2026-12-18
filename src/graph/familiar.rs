@@ -3,9 +3,8 @@
 //! A dish thing may carry `"familiar": {"value": true, "tier": "<tier>"}` (cooking-graph#33); absent means not
 //! familiar. A graph that marks no dish at all predates the mark, which `Familiar::NoMarks` says in its type.
 
-use super::tier::ContentTier;
+use super::tier::marked;
 use super::Channel;
-use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 
@@ -21,13 +20,6 @@ pub enum Familiar {
     Dishes(BTreeSet<String>),
 }
 
-/// The statement as the graph writes it on a dish.
-#[derive(Deserialize)]
-struct Statement {
-    value: bool,
-    tier: ContentTier,
-}
-
 impl Familiar {
     /// Any dish that says it is familiar, whatever its tier, means the graph carries the mark. Then only the marks
     /// the channel permits count, so a production graph never falls back to every dish over an unreviewed mark.
@@ -36,22 +28,11 @@ impl Familiar {
         if !dishes.clone().any(|(_, dish)| says_familiar(dish)) {
             return Familiar::NoMarks;
         }
-        let permitted = dishes.filter(|(_, dish)| permitted(dish, channel));
+        let permitted = dishes.filter(|(_, dish)| marked(dish, "familiar", channel));
         Familiar::Dishes(permitted.map(|(id, _)| id.clone()).collect())
     }
 }
 
 fn says_familiar(dish: &Value) -> bool {
     dish.pointer("/familiar/value") == Some(&Value::Bool(true))
-}
-
-/// A mark with an unknown tier or another shape is not familiar: it fails closed, like teaching content.
-fn permitted(dish: &Value, channel: Channel) -> bool {
-    let Some(statement) = dish.get("familiar") else {
-        return false;
-    };
-    let Ok(statement) = Statement::deserialize(statement) else {
-        return false;
-    };
-    statement.value && statement.tier.permitted(channel)
 }
