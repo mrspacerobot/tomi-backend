@@ -6,6 +6,7 @@ use crate::kernel::language::Language;
 use serde::Serialize;
 
 mod key;
+mod lesson;
 mod quiz;
 mod selection;
 mod source;
@@ -14,6 +15,7 @@ mod tests;
 mod tier;
 
 pub use key::{answer_key, AnswerKey};
+use lesson::Lesson;
 pub use quiz::KeyedQuestion;
 use quiz::Question;
 use source::{Introduction, Technique, TechniqueSource};
@@ -28,6 +30,8 @@ pub struct Teaching {
     pub language: &'static str,
     pub technique: Technique,
     pub introduction: Introduction,
+    /// The technique's method, cues and mistakes, taught before the cook; none when the card's lesson is incomplete.
+    pub lesson: Option<Lesson>,
     pub quiz: Option<Vec<Question>>,
 }
 
@@ -61,6 +65,7 @@ fn recipe_permitted(recipe_id: &str, source_recipe: &serde_json::Value, graph: &
 
 fn from_technique(id: &str, graph: &Graph, language: &Language) -> Option<Teaching> {
     let (source, quiz) = taught_parts(id, graph, language)?;
+    let lesson = graph.thing(id).and_then(lesson::read);
     let quiz = quiz.map(|questions| questions.into_iter().map(KeyedQuestion::into_question).collect());
     Some(Teaching {
         schema_version: 1,
@@ -69,6 +74,7 @@ fn from_technique(id: &str, graph: &Graph, language: &Language) -> Option<Teachi
         language: "en",
         technique: source.identity(id, language),
         introduction: source.intro,
+        lesson,
         quiz,
     })
 }

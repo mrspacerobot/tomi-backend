@@ -120,3 +120,39 @@ async fn malformed_quiz_fields_leave_a_valid_introduction(pool: PgPool) {
         assert_eq!(teaching["quiz"], Value::Null, "{field}");
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn the_lesson_is_the_technique_cards_method_cues_and_mistakes_unchanged(pool: PgPool) {
+    let lesson = &offer(pool, fixture_graph()).await["teaching"]["lesson"];
+    let how = lesson["how"].as_array().unwrap();
+    assert_eq!(how.len(), 5);
+    assert_eq!(how[0], "Whisk the eggs with salt until no streaks of white are left.");
+    let first_cue = json!({"sense": "see",
+        "text": "Small, glossy curds held in a thick, creamy sauce, with no dry or browned bits."});
+    assert_eq!(lesson["cues"][0], first_cue);
+    assert_eq!(lesson["mistakes"][1]["mistake"], "Waiting until the eggs look done in the pan.");
+    assert_eq!(lesson.as_object().unwrap().len(), 3);
+}
+
+/// One way a technique card's lesson can be malformed.
+type Break = fn(&mut Value);
+
+#[sqlx::test(migrations = "./migrations")]
+async fn a_malformed_lesson_is_left_out_and_the_rest_of_the_teaching_stays(pool: PgPool) {
+    let broken: [(&str, Break); 7] = [
+        ("no method", |technique| technique["how"] = Value::Null),
+        ("an empty method", |technique| technique["how"] = json!([])),
+        ("a blank step", |technique| technique["how"][0] = json!(" ")),
+        ("no cues", |technique| technique["cues"] = json!([])),
+        ("an unknown sense", |technique| technique["cues"][0]["sense"] = json!("guess")),
+        ("a blank fix", |technique| technique["mistakes"][0]["fix"] = json!("")),
+        ("no mistakes", |technique| technique["mistakes"] = Value::Null),
+    ];
+    for (case, change) in broken {
+        let graph = fixtures::changed(|body| change(&mut body["things"][TECHNIQUE]));
+        let teaching = &offer(pool.clone(), graph).await["teaching"];
+        assert!(teaching["introduction"].is_object(), "{case}");
+        assert!(teaching["quiz"].is_array(), "{case}");
+        assert_eq!(teaching["lesson"], Value::Null, "{case}");
+    }
+}

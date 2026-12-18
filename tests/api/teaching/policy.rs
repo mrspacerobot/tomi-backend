@@ -14,6 +14,7 @@ async fn reviewed_teaching_can_be_offered_on_production(pool: PgPool) {
     let teaching = &offer(pool, graph).await["teaching"];
     assert_eq!(teaching["graphChannel"], "production");
     assert_eq!(teaching["introduction"]["tier"], "reviewed");
+    assert!(teaching["lesson"]["how"].is_array(), "the lesson is taught under the reviewed technique's tier");
 }
 
 #[sqlx::test(migrations = "./migrations")]
