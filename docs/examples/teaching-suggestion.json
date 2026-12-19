@@ -269,6 +269,35 @@
       "why": "It teaches you to respond to texture by stirring and moving the pan away from excess heat.",
       "tier": "drafted"
     },
+    "lesson": {
+      "how": [
+        "Whisk the eggs with salt until no streaks of white are left.",
+        "Melt butter in a pan over low heat until it foams.",
+        "Pour in the eggs and stir without stopping, scraping the bottom and the corners.",
+        "Lift the pan off the heat whenever the curds form too fast, and keep stirring.",
+        "Stop while the eggs still look wet, and stir in a little cold butter or cream to halt the cooking."
+      ],
+      "cues": [
+        {
+          "sense": "see",
+          "text": "Small, glossy curds held in a thick, creamy sauce, with no dry or browned bits."
+        },
+        {
+          "sense": "feel",
+          "text": "The spoon leaves a trail that closes slowly."
+        }
+      ],
+      "mistakes": [
+        {
+          "mistake": "Cooking over high heat, which gives large, dry, rubbery curds that weep water.",
+          "fix": "Keep the heat low and take the pan off it often."
+        },
+        {
+          "mistake": "Waiting until the eggs look done in the pan.",
+          "fix": "Take them off while they still look too wet. They go on setting on the way to the plate."
+        }
+      ]
+    },
     "quiz": [
       {
         "id": "technique/scramble/quiz/purpose",
