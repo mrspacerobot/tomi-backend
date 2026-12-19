@@ -20,8 +20,11 @@ impl Default for FakeAi {
             label: label.into(),
             ingredient: ingredient.map(Into::into),
             confidence: 0.9,
+            box_2d: None,
         };
-        let seen = vec![item("eggs", Some("egg")), item("a jar of pesto", Some("pesto"))];
+        let pesto =
+            ModelItem { box_2d: Some(vec![100.0, 250.0, 600.0, 750.0]), ..item("a jar of pesto", Some("pesto")) };
+        let seen = vec![item("eggs", Some("egg")), pesto];
         FakeAi { seen }
     }
 }
