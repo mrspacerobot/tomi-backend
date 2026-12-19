@@ -1,12 +1,12 @@
 //! Graph recipes a cook may make tonight with their ingredients and restrictions.
 //!
 //! Code selects and ranks graph dishes using the cook's data.
-//! The steps follow Tomi's plan: filter by open skill level, cuisine,
+//! The steps follow Tomi's plan: keep familiar dishes, filter by open skill level, cuisine,
 //! kitchen, diet and avoid list, apply only graph-listed swaps, check
 //! the final dish again, then rank.
 
 use crate::graph::serving::CookFacts;
-use crate::graph::Graph;
+use crate::graph::{Familiar, Graph};
 use crate::kernel::ids::SavedId;
 use crate::library::{EquipmentList, Library, LocalizedText, Restrictions};
 use crate::profile::Profile;
@@ -83,7 +83,7 @@ pub fn candidates(library: &Library, graph: &Graph, tonight: &Tonight) -> Vec<Ca
 /// The recipe for this cook, when their level, cuisines and kitchen allow it and it can be adapted for them.
 fn candidate(recipe: (&str, &crate::graph::serving::ServedRecipe), kitchen: &plan::Kitchen) -> Option<Candidate> {
     let (recipe_id, recipe) = recipe;
-    if !is_dish(&recipe.makes) {
+    if !is_dish(&recipe.makes) || !on_first_menu(kitchen.graph, &recipe.makes) {
         return None;
     }
     let (skill, level) = eligible_level(kitchen.graph, recipe, kitchen.tonight)?;
@@ -99,6 +99,15 @@ fn candidate(recipe: (&str, &crate::graph::serving::ServedRecipe), kitchen: &pla
 
 fn is_dish(makes: &str) -> bool {
     makes.starts_with("dish/")
+}
+
+/// The first menu holds only familiar dishes (the owner's decision of 16 December 2026); the rest wait for cuisine
+/// sections. A graph that marks no dish yet offers every dish, so the menu is not emptied before the mark arrives.
+fn on_first_menu(graph: &Graph, dish: &str) -> bool {
+    match &graph.familiar {
+        Familiar::NoMarks => true,
+        Familiar::Dishes(familiar) => familiar.contains(dish),
+    }
 }
 
 fn eligible_level(

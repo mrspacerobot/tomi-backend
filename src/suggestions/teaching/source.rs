@@ -1,6 +1,6 @@
 //! The graph introduction is parsed once and emitted without rewriting its prose.
 
-use super::tier::ContentTier;
+use crate::graph::tier::ContentTier;
 use crate::graph::Channel;
 use crate::kernel::language::Language;
 use crate::library::LocalizedText;
