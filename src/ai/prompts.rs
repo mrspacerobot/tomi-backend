@@ -7,7 +7,8 @@ use serde_json::{json, Value};
 const FRIDGE_INSTRUCTIONS: &str = "You look at a photo of the inside of a fridge, a cupboard or a kitchen counter. \
 List each food item you can clearly see. For each item give: a short English label, \
 the matching ingredient id, one of the allowed values, only if the item is clearly that ingredient (otherwise null), \
-and how sure you are, from 0 to 1. Do not guess at hidden or unreadable items. \
+how sure you are, from 0 to 1, \
+and box_2d, the item's bounding box in the photo as [ymin, xmin, ymax, xmax] scaled from 0 to 1000. Do not guess at hidden or unreadable items. \
 Never judge freshness, doneness or whether food is safe to eat.";
 
 pub fn fridge_request(question: &FridgeQuestion) -> Value {
@@ -26,7 +27,8 @@ fn fridge_schema() -> Value {
         "properties": {
             "label": { "type": "STRING" },
             "ingredient": { "type": "STRING", "nullable": true },
-            "confidence": { "type": "NUMBER" }
+            "confidence": { "type": "NUMBER" },
+            "box_2d": { "type": "ARRAY", "items": { "type": "NUMBER" }, "nullable": true }
         },
         "required": ["label", "confidence"]
     });

@@ -63,9 +63,15 @@ The body is the photo itself, with its `Content-Type`. The answer:
 
 ```json
 { "scanId": "…", "kept": true,
-  "items": [ { "label": "eggs", "ingredient": "egg", "confidence": 0.9 },
+  "items": [ { "label": "eggs", "ingredient": "egg", "confidence": 0.9,
+               "box": { "x": 0.25, "y": 0.1, "width": 0.5, "height": 0.3 } },
              { "label": "a jar of pesto", "ingredient": null, "confidence": 0.7 } ] }
 ```
+
+`box` says where the item is in the photo, as fractions of its width and height from the top left corner, so the
+app can mark it. The model gives it in Gemini's `box_2d` form (`[ymin, xmin, ymax, xmax]`, 0 to 1000); a box that is
+not four finite numbers enclosing part of the photo is dropped, and one past the edge is cut at it. An item without
+a usable box comes without the field. The kept scan records the box with the item.
 
 The model may only name foods the cooking graph knows (every id is listed once, as the allowed values); anything
 else comes back as a plain label for the cook to confirm, type or skip. A food is an ingredient, or a preparation the

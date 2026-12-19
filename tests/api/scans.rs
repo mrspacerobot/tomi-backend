@@ -27,6 +27,15 @@ async fn a_scan_returns_known_ingredients_and_plain_labels(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
+async fn a_scan_says_where_each_item_is_in_the_photo_when_the_model_does(pool: PgPool) {
+    let (app, cook) = (server(pool), new_cook());
+    let reply = scan(&app, &cook, jpeg()).await;
+    let items = &reply.body["items"];
+    assert_eq!(items[1]["box"], json!({"x": 0.25, "y": 0.1, "width": 0.5, "height": 0.5}));
+    assert!(items[0].get("box").is_none());
+}
+
+#[sqlx::test(migrations = "./migrations")]
 async fn every_scanned_photo_is_kept_as_it_arrived(pool: PgPool) {
     let store = Arc::new(FakeStore::default());
     let app = server_with(pool.clone(), Setup { photos: store.clone(), ..Setup::default() });
@@ -44,6 +53,7 @@ async fn every_scanned_photo_is_kept_as_it_arrived(pool: PgPool) {
     assert_eq!(bytes, &sent);
     let seen: Value = sqlx::query_scalar("select seen from tomi.fridge_photos").fetch_one(&pool).await.unwrap();
     assert_eq!(seen[0]["ingredient"], "egg");
+    assert_eq!(seen[1]["box"]["width"], 0.5);
 }
 
 #[sqlx::test(migrations = "./migrations")]
