@@ -1,4 +1,4 @@
 # The graph this build serves, pinned by scripts/bump-graph.sh or fetch-graph.sh.
 # A change is a reviewed change.
-version 2026.12.16-01f32db
-sha256 9ab9f568746d45f978f53ecada0dfd6f09dd8550e3e3b56f928bfda69826e6e0
+version 2026.12.19-b3449b4
+sha256 84537d8fa02b248c17aa00db441ef4bbef97b458c20318d7fd63575719186ae7
