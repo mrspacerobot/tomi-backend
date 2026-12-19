@@ -67,8 +67,11 @@ The body is the photo itself, with its `Content-Type`. The answer:
              { "label": "a jar of pesto", "ingredient": null, "confidence": 0.7 } ] }
 ```
 
-The model may only name ingredients the cooking graph knows (every id is listed once, as the allowed values); anything
-else comes back as a plain label for the cook to confirm, type or skip.
+The model may only name foods the cooking graph knows (every id is listed once, as the allowed values); anything
+else comes back as a plain label for the cook to confirm, type or skip. A food is an ingredient, or a preparation the
+pinned graph marks `"bought": {"value": true, "tier": "<tier>"}` (cooking-graph#35), such as mayonnaise, pesto or puff
+pastry, at a tier the graph's channel permits. Both are saved by their slug, so a scan, the pantry, the cupboard and
+the at-hand ranking treat a jar of mayonnaise like an egg.
 **Proof of concept: every scanned photo is kept**, as it arrived and with what was seen, in a
 private bucket (`kept: true`), when photo storage is set up (`SUPABASE_SECRET_KEY`).
 Nothing asks the cook yet. A consent step must come before real cooks use it.

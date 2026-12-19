@@ -97,7 +97,8 @@ pub struct Graph {
     pub source_commit: String,
     /// Which facts each recipe, line and swap is unsafe for, worked out by the graph repository.
     pub serving: Serving,
-    /// Every ingredient the graph knows, with its names.
+    /// Every ingredient the graph knows, and every preparation it marks bought at a tier its channel permits, with
+    /// their names.
     pub foods: Foods,
     /// Every fact with its name and whether it is an allergen or a diet choice.
     pub facts: Facts,
@@ -128,7 +129,7 @@ impl Graph {
             channel,
             source_commit: manifest.source_commit,
             serving: body.serving,
-            foods: Foods::from_things(&body.things),
+            foods: Foods::from_things(&body.things, channel),
             facts: Facts::from_things(&body.things),
             program: Program::from_things(&body.things),
             familiar: Familiar::from_things(&body.things, channel),

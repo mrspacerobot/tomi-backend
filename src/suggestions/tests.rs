@@ -4,6 +4,7 @@ use crate::library::tests::shipped_files;
 use crate::library::Library;
 use crate::progress::OpenLevels;
 
+mod bought_tests;
 mod familiar_tests;
 mod ranking_tests;
 

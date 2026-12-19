@@ -7,11 +7,10 @@ use crate::kernel::ids::SavedId;
 use crate::library::{EquipmentList, LocalizedText};
 use crate::recipe::{adapt, Basis, PreparedRecipe};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 #[cfg(test)]
 mod tests;
-
-pub const INGREDIENT_PREFIX: &str = "ingredient/";
 
 /// The facts the graph checks and the rest of tonight's data.
 pub struct Kitchen<'a> {
@@ -35,7 +34,7 @@ pub fn cook(source: &RecipeSource, kitchen: &Kitchen) -> Option<Candidate> {
     let plan = kitchen.graph.serving.plan(&source.id, kitchen.facts).ok()??;
     let basis = Basis { graph: kitchen.graph, avoided: &kitchen.facts.avoided };
     match adapt(&source.id, &plan, &basis) {
-        Ok(adapted) => Some(into_candidate(source, adapted, kitchen.tonight)),
+        Ok(adapted) => Some(into_candidate(source, adapted, kitchen)),
         Err(error) => {
             log_not_adapted(&source.id, error.reason());
             None
@@ -49,15 +48,15 @@ fn log_not_adapted(recipe: &str, reason: &str) {
     tracing::warn!(recipe, reason, "a recipe could not be adapted and is not offered");
 }
 
-fn into_candidate(source: &RecipeSource, adapted: PreparedRecipe, tonight: &Tonight) -> Candidate {
-    let (ingredients, confirmed_ingredients) = ingredient_context(&adapted, tonight);
+fn into_candidate(source: &RecipeSource, adapted: PreparedRecipe, kitchen: &Kitchen) -> Candidate {
+    let (ingredients, confirmed_ingredients, missing) = foods_tonight(&adapted, kitchen);
     Candidate {
         recipe_id: source.id.clone(),
         source_recipe: source.value.clone(),
         title: source.title.clone(),
         skill: source.skill.clone(),
         level: source.level,
-        missing: missing(&ingredients, tonight),
+        missing,
         swaps: adapted.swaps.iter().map(applied).collect(),
         omitted: adapted.left_out.iter().map(|left_out| left_out.part.clone()).collect(),
         equipment: equipment(&source.value),
@@ -67,23 +66,18 @@ fn into_candidate(source: &RecipeSource, adapted: PreparedRecipe, tonight: &Toni
     }
 }
 
-fn ingredient_context(adapted: &PreparedRecipe, tonight: &Tonight) -> (Vec<String>, Vec<String>) {
+/// The recipe's foods, those of them the cook confirmed tonight, and those the cook does not have, all named as the
+/// graph names them.
+fn foods_tonight(adapted: &PreparedRecipe, kitchen: &Kitchen) -> (Vec<String>, Vec<String>, Vec<String>) {
     let ingredients = food_ids(adapted);
-    let confirmed = confirmed_ids(&ingredients, &tonight.confirmed);
-    (ingredients, confirmed)
+    let confirmed = held(&ingredients, &kitchen.graph.foods.graph_ids(&kitchen.tonight.confirmed));
+    let missing = ingredients.iter().filter(|id| !kitchen.facts.at_hand.contains(*id)).cloned().collect();
+    (ingredients, confirmed, missing)
 }
 
-fn confirmed_ids(ingredients: &[String], confirmed: &std::collections::BTreeSet<SavedId>) -> Vec<String> {
-    ingredients
-        .iter()
-        .filter(|ingredient| {
-            ingredient
-                .strip_prefix(INGREDIENT_PREFIX)
-                .and_then(|id| SavedId::parse(id).ok())
-                .is_some_and(|id| confirmed.contains(&id))
-        })
-        .cloned()
-        .collect()
+/// The recipe's foods the cook holds, both named as the graph names them.
+fn held(ingredients: &[String], holds: &BTreeSet<String>) -> Vec<String> {
+    ingredients.iter().filter(|ingredient| holds.contains(*ingredient)).cloned().collect()
 }
 
 fn food_ids(adapted: &PreparedRecipe) -> Vec<String> {
@@ -97,12 +91,6 @@ fn applied(swap: &PlannedSwap) -> AppliedSwap {
         ratio: swap.ratio.clone(),
         caveat: swap.caveat.clone(),
     }
-}
-
-fn missing(ingredients: &[String], tonight: &Tonight) -> Vec<String> {
-    let available: std::collections::BTreeSet<String> =
-        tonight.available.iter().map(|id| format!("{INGREDIENT_PREFIX}{id}")).collect();
-    ingredients.iter().filter(|id| !available.contains(*id)).cloned().collect()
 }
 
 pub fn equipment(source: &Value) -> Vec<String> {
