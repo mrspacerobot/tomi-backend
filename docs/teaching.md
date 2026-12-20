@@ -14,7 +14,7 @@ Teaching schema 1 contains:
 
 Tiers preserve graph values: `drafted`, `sourced`, `reviewed`, `verified`, `cook-tested`. Unknown tiers refuse content. Production teaching requires the recipe, selected technique, introduction, and each offered question to be at least reviewed. A draft graph has already passed the existing explicit `GRAPH_ALLOW_DRAFT` startup policy; its teaching must be labelled as draft/testing content on the phone and must not claim review.
 
-For this first delivery, any applied substitution or omission makes teaching unavailable. The graph does not yet provide reviewed instruction/quiz compatibility for adaptations. In particular, a safe ingredient swap is insufficient evidence that a verb such as “melt” remains applicable. No food compatibility rule or rewritten prose is invented here.
+A recipe whose only changes are the graph's reviewed stand-in swaps keeps its teaching (owner's decision, 20 December 2026, #80): the introduction, lesson and quiz are written for the technique, not the dish, so carbonara with pancetta instead of guanciale is still taught as an emulsion. The suggestion still lists every swap. A left-out part changes the dish, so any omission makes teaching unavailable. No per-swap compatibility is reviewed yet; should a stand-in ever make a lesson wrong (a verb such as “melt” no longer applying), the graph would need to mark which swaps keep the technique. No rewritten prose is invented here.
 
 The frontend decodes the optional teaching payload separately from the checked recipe. Unknown schemas, malformed text, unknown tiers, invalid question IDs, and incompatible channel/tier combinations leave teaching unavailable. They must not turn recipe browsing into an error or weaken the existing restriction guard.
 

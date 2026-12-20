@@ -29,6 +29,19 @@ fn teaching_keeps_schema_one() {
 }
 
 #[test]
+fn a_stand_in_swap_keeps_the_teaching() {
+    let (mut candidate, graph) = example();
+    candidate.recipe.swaps.push(crate::graph::serving::PlannedSwap {
+        part: "egg".into(),
+        original: "ingredient/egg-yolk".into(),
+        instead: "ingredient/egg".into(),
+        ratio: None,
+        caveat: None,
+    });
+    assert!(for_candidate(&candidate, &graph, &Language::english()).is_some());
+}
+
+#[test]
 fn an_omitted_part_requires_reviewed_teaching_compatibility() {
     let (mut candidate, graph) = example();
     candidate.recipe.left_out.push(crate::recipe::OmittedPart { part: "garnish".into(), foods: vec![] });
