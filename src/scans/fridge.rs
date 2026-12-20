@@ -8,8 +8,11 @@ use crate::kernel::display::{Named, Namer};
 use crate::kernel::ids::SavedId;
 use serde::{Deserialize, Serialize};
 
+mod area;
 #[cfg(test)]
 mod tests;
+
+pub use area::PhotoArea;
 
 /// More than any fridge holds; a longer answer is cut, not trusted.
 pub const MAX_ITEMS: usize = 60;
@@ -21,6 +24,9 @@ pub struct ModelItem {
     pub label: String,
     pub ingredient: Option<String>,
     pub confidence: f64,
+    /// Where it is: `[ymin, xmin, ymax, xmax]`, each from 0 to 1000.
+    #[serde(default)]
+    pub box_2d: Option<Vec<f64>>,
 }
 
 /// One item after checking, as the app receives it.
@@ -31,6 +37,9 @@ pub struct SeenItem {
     pub ingredient: Option<SavedId>,
     /// From 0 to 1.
     pub confidence: f64,
+    /// Where it is in the photo, when the model said so in a usable shape.
+    #[serde(rename = "box", default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<PhotoArea>,
 }
 
 /// One item as the app shows it, with the ingredient's name.
@@ -39,12 +48,14 @@ pub struct ShownItem {
     pub label: String,
     pub ingredient: Option<Named>,
     pub confidence: f64,
+    #[serde(rename = "box", skip_serializing_if = "Option::is_none")]
+    pub area: Option<PhotoArea>,
 }
 
 impl SeenItem {
     pub fn shown(&self, namer: &Namer) -> ShownItem {
         let ingredient = self.ingredient.as_ref().map(|id| namer.ingredient(id));
-        ShownItem { label: self.label.clone(), ingredient, confidence: self.confidence }
+        ShownItem { label: self.label.clone(), ingredient, confidence: self.confidence, area: self.area }
     }
 }
 
@@ -56,7 +67,8 @@ pub fn checked(items: Vec<ModelItem>, foods: &Foods) -> Vec<SeenItem> {
             continue;
         }
         let ingredient = known_ingredient(item.ingredient.as_deref(), foods);
-        seen.push(SeenItem { label, ingredient, confidence: clamped(item.confidence) });
+        let area = item.box_2d.as_deref().and_then(PhotoArea::from_model);
+        seen.push(SeenItem { label, ingredient, confidence: clamped(item.confidence), area });
     }
     seen
 }
