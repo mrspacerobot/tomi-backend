@@ -92,8 +92,8 @@ that matches the cook's adapted recipe. See the [publishing contract](docs/dish-
 
 Each suggestion can also carry optional graph teaching content for its offered technique: the introduction and
 validated quiz questions, with explicit content tiers and the graph identity. Missing teaching leaves the recipe
-browsable. Substitutions and omissions make teaching unavailable until their compatibility has been reviewed.
-See [the teaching contract](docs/teaching.md) and [its example](docs/examples/teaching.json). This first delivery
+browsable. A stand-in swap keeps the teaching, because it is written for the technique; a left-out part makes it
+unavailable. See [the teaching contract](docs/teaching.md) and [its example](docs/examples/teaching.json). This first delivery
 supplies introduction/preparation content; guided sessions and completion remain separate deliveries.
 
 ```json
