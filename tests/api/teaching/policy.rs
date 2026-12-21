@@ -53,14 +53,15 @@ async fn a_production_technique_without_a_quiz_keeps_browsing(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn an_adapted_recipe_requires_reviewed_teaching_compatibility(pool: PgPool) {
+/// The lesson is written for the technique, so a stand-in swap keeps it (#80); the swap is still named.
+async fn a_recipe_with_a_stand_in_swap_keeps_its_teaching(pool: PgPool) {
     let app = server(pool);
     let foods = json!({"ingredients": ["egg", "butter", "creme-fraiche", "salt"]});
     let reply = suggest(&app, &new_cook(), foods).await;
     let offer = &reply.body["recommended"];
     assert_eq!(offer["recipeId"], RECIPE);
     assert!(!offer["changes"]["swaps"].as_array().unwrap().is_empty());
-    assert_eq!(offer["teaching"], Value::Null);
+    assert_eq!(offer["teaching"]["schemaVersion"], 1);
 }
 
 #[sqlx::test(migrations = "./migrations")]

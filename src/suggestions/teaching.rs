@@ -42,10 +42,10 @@ pub fn for_candidate(candidate: &Candidate, graph: &Graph, language: &Language) 
     from_technique(&technique, graph, language)
 }
 
+/// A stand-in swap keeps the teaching, which is written for the technique, not the dish. A left-out part changes the
+/// dish, so it still drops it.
 fn compatible(candidate: &Candidate, graph: &Graph) -> bool {
-    candidate.recipe.swaps.is_empty()
-        && candidate.recipe.left_out.is_empty()
-        && recipe_permitted(&candidate.recipe_id, &candidate.source_recipe, graph)
+    candidate.recipe.left_out.is_empty() && recipe_permitted(&candidate.recipe_id, &candidate.source_recipe, graph)
 }
 
 /// The recipe's own content tiers allow teaching it on this graph's channel.
