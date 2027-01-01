@@ -7,6 +7,10 @@ use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 
+mod error_code;
+#[cfg(test)]
+mod tests;
+
 pub type StoreFuture<'a> = Pin<Box<dyn Future<Output = Result<(), StoreError>> + Send + 'a>>;
 
 #[derive(Debug, thiserror::Error)]
@@ -75,26 +79,33 @@ impl PhotoStore for SupabaseStore {
     fn put<'a>(&'a self, file: StoredFile<'a>) -> StoreFuture<'a> {
         let request = self.http.post(format!("{}/{}", self.bucket_url, file.path));
         let request = self.authorized(request).header("content-type", file.mime_type).body(file.bytes);
-        Box::pin(send(request))
+        Box::pin(send("put", request))
     }
 
     fn delete<'a>(&'a self, paths: &'a [String]) -> StoreFuture<'a> {
         let request = self.http.delete(&self.bucket_url);
         let request = self.authorized(request).json(&serde_json::json!({ "prefixes": paths }));
-        Box::pin(send(request))
+        Box::pin(send("delete", request))
     }
 }
 
-async fn send(request: reqwest::RequestBuilder) -> Result<(), StoreError> {
-    let response = request.send().await.map_err(|_| StoreError::Failed)?;
-    if !response.status().is_success() {
-        log_failure(response.status().as_u16());
+/// Sends a storage request. A failure is logged with the operation, the HTTP status and Supabase's error code, never
+/// with the answer's body.
+async fn send(operation: &'static str, request: reqwest::RequestBuilder) -> Result<(), StoreError> {
+    let Ok(response) = request.send().await else {
+        log_failure(operation, None, "storage_unreachable");
         return Err(StoreError::Failed);
+    };
+    let status = response.status();
+    if status.is_success() {
+        return Ok(());
     }
-    Ok(())
+    let body = response.bytes().await.unwrap_or_default();
+    log_failure(operation, Some(status.as_u16()), error_code::refusal_code(&body));
+    Err(StoreError::Failed)
 }
 
 #[expect(clippy::cognitive_complexity, reason = "tracing's macro expands into branches no reader sees")]
-fn log_failure(status: u16) {
-    tracing::warn!(status, "photo storage refused a request");
+fn log_failure(operation: &'static str, status: Option<u16>, error_code: &'static str) {
+    tracing::warn!(operation, status, error_code, "photo storage request failed");
 }

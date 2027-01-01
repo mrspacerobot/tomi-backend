@@ -125,8 +125,14 @@ Needed for the photos every scan keeps (proof of concept: there is no consent st
    in the app, a chat or git.
 
 The server sends the key both as `apikey` and as a bearer token. Check a
-first upload in **Storage → fridge-photos** after a test scan; I could not
-test against a real project.
+first upload in **Storage → fridge-photos** after a test scan.
+
+When a photo is not kept, the server logs `photo storage request failed`
+with the operation, the HTTP status and Supabase's `error_code`.
+`NoSuchBucket` means no bucket has the name in `PHOTO_BUCKET` (default
+`fridge-photos`): Supabase answers it with HTTP 400, not 404. `InvalidJWT`
+or `AccessDenied` mean the key was refused, and `storage_unreachable` that
+Supabase could not be reached.
 
 The free plan has 1 GB of storage. A fridge photo is around 1 to 3 MB, so
 plan to upgrade before the dataset grows.
